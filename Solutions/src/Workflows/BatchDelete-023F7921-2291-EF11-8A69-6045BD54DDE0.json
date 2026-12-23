@@ -1,0 +1,495 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedcommondataserviceforapps_216f1"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_webcontents": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedwebcontents_2c51d"
+        },
+        "api": {
+          "name": "shared_webcontents"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "BulkInsert 環境の URL (ya_bulkinsert_environmenturl)": {
+          "defaultValue": "https://yourorg.crm7.dynamics.com",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_bulkinsert_environmenturl",
+            "description": "Web API を呼び出す環境の URL。末尾の / は付けない (例: https://yourorg.crm7.dynamics.com)"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "テーブル",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "削除するテーブルの、論理名の複数形 (エンティティ セット名)。例: ya_customers",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "title": "主キー",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "主キー列の論理名。例: ya_customerid",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_2": {
+                  "title": "基準の日時",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "この日時より前に作成した行を対象にする。日本時間。例: 2026-01-01 00:00",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "boolean": {
+                  "title": "実際に削除する",
+                  "type": "boolean",
+                  "x-ms-dynamically-added": true,
+                  "description": "いいえなら、対象の件数を数えるだけ (試し)。既定はいいえ",
+                  "x-ms-content-hint": "BOOLEAN"
+                },
+                "number": {
+                  "title": "1 回の件数",
+                  "type": "number",
+                  "x-ms-dynamically-added": true,
+                  "description": "1 回の要求で消す件数 (1〜1000)。省略すると 100",
+                  "x-ms-content-hint": "NUMBER"
+                }
+              },
+              "required": [
+                "text",
+                "text_1",
+                "text_2"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "削除した件数を初期化する": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "削除した件数",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "続けるを初期化する": {
+          "runAfter": {
+            "削除した件数を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "続ける",
+                "type": "boolean",
+                "value": true
+              }
+            ]
+          }
+        },
+        "失敗の理由を初期化する": {
+          "runAfter": {
+            "続けるを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "失敗の理由",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          }
+        },
+        "IDを初期化する": {
+          "runAfter": {
+            "失敗の理由を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "ID",
+                "type": "string",
+                "value": "@{guid()}"
+              }
+            ]
+          }
+        },
+        "改行を初期化する": {
+          "runAfter": {
+            "IDを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "改行",
+                "type": "string",
+                "value": "@{uriComponentToString('%0D%0A')}"
+              }
+            ]
+          }
+        },
+        "入力を整理する": {
+          "runAfter": {
+            "改行を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "テーブル": "@{toLower(trim(triggerBody()['text']))}",
+            "主キー": "@{toLower(trim(triggerBody()['text_1']))}",
+            "基準の日時": "@{convertToUtc(trim(triggerBody()['text_2']), 'Tokyo Standard Time', 'yyyy-MM-ddTHH:mm:ssZ')}",
+            "1 回の件数": "@min(1000, max(1, int(coalesce(triggerBody()?['number'], 100))))",
+            "削除する": "@coalesce(triggerBody()?['boolean'], false)"
+          },
+          "description": "基準の日時は日本時間で受け取り、UTC に直す"
+        },
+        "対象の行を一覧にする": {
+          "runAfter": {
+            "入力を整理する": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "@outputs('入力を整理する')?['テーブル']",
+              "$select": "@outputs('入力を整理する')?['主キー']",
+              "$filter": "createdon lt @{outputs('入力を整理する')?['基準の日時']}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 100000
+            }
+          }
+        },
+        "実際に削除するか": {
+          "runAfter": {
+            "対象の行を一覧にする": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@outputs('入力を整理する')?['削除する']",
+              true
+            ]
+          },
+          "actions": {
+            "対象が無くなるまで繰り返す": {
+              "runAfter": {},
+              "type": "Until",
+              "expression": "@equals(variables('続ける'), false)",
+              "limit": {
+                "count": 5000,
+                "timeout": "PT12H"
+              },
+              "actions": {
+                "削除する行を一覧にする": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "@outputs('入力を整理する')?['テーブル']",
+                      "$select": "@outputs('入力を整理する')?['主キー']",
+                      "$filter": "createdon lt @{outputs('入力を整理する')?['基準の日時']}",
+                      "$orderby": "createdon asc",
+                      "$top": "@outputs('入力を整理する')?['1 回の件数']"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "対象が残っているか": {
+                  "runAfter": {
+                    "削除する行を一覧にする": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "If",
+                  "expression": {
+                    "greater": [
+                      "@length(outputs('削除する行を一覧にする')?['body/value'])",
+                      0
+                    ]
+                  },
+                  "actions": {
+                    "リクエスト本文changesetを作成する": {
+                      "runAfter": {},
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@range(0, length(outputs('削除する行を一覧にする')?['body/value']))",
+                        "select": "@concat('--changeset_', variables('ID'), variables('改行'), 'Content-Type: application/http', variables('改行'), 'Content-Transfer-Encoding: binary', variables('改行'), 'Content-ID: ', add(item(), 1), variables('改行'), variables('改行'), 'DELETE ', parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)'), '/api/data/v9.2/', outputs('入力を整理する')?['テーブル'], '(', outputs('削除する行を一覧にする')?['body/value']?[item()]?[outputs('入力を整理する')?['主キー']], ') HTTP/1.1', variables('改行'))"
+                      }
+                    },
+                    "リクエスト本文batchを作成する": {
+                      "runAfter": {
+                        "リクエスト本文changesetを作成する": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "Compose",
+                      "inputs": "@{concat('--batch_', variables('ID'), variables('改行'), 'Content-Type: multipart/mixed;boundary=changeset_', variables('ID'), variables('改行'), variables('改行'), join(body('リクエスト本文changesetを作成する'), variables('改行')), variables('改行'), '--changeset_', variables('ID'), '--', variables('改行'), '--batch_', variables('ID'), '--', variables('改行'))}"
+                    },
+                    "テーブルをバッチ削除する": {
+                      "runAfter": {
+                        "リクエスト本文batchを作成する": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_webcontents",
+                          "operationId": "InvokeHttp",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+                        },
+                        "parameters": {
+                          "request/method": "POST",
+                          "request/url": "@{parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)')}/api/data/v9.2/$batch",
+                          "request/headers": {
+                            "Content-Type": "multipart/mixed;boundary=batch_@{variables('ID')}",
+                            "OData-MaxVersion": "4.0",
+                            "OData-Version": "4.0",
+                            "Accept": "application/json"
+                          },
+                          "request/body": "@outputs('リクエスト本文batchを作成する')"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "削除した件数に加える": {
+                      "runAfter": {
+                        "テーブルをバッチ削除する": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "IncrementVariable",
+                      "inputs": {
+                        "name": "削除した件数",
+                        "value": "@length(outputs('削除する行を一覧にする')?['body/value'])"
+                      }
+                    },
+                    "失敗の理由を残す": {
+                      "runAfter": {
+                        "テーブルをバッチ削除する": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "失敗の理由",
+                        "value": "@{coalesce(outputs('テーブルをバッチ削除する')?['body']?['error']?['message'], string(outputs('テーブルをバッチ削除する')?['body']), '応答がありません')}"
+                      }
+                    },
+                    "失敗したので繰り返しを抜ける": {
+                      "runAfter": {
+                        "失敗の理由を残す": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "続ける",
+                        "value": false
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "終わったので繰り返しを抜ける": {
+                        "runAfter": {},
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "続ける",
+                          "value": false
+                        }
+                      }
+                    }
+                  }
+                },
+                "一覧に失敗した理由を残す": {
+                  "runAfter": {
+                    "削除する行を一覧にする": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "失敗の理由",
+                    "value": "@{coalesce(outputs('削除する行を一覧にする')?['body']?['error']?['message'], string(outputs('削除する行を一覧にする')?['body']), '応答がありません')}"
+                  }
+                },
+                "一覧に失敗したので繰り返しを抜ける": {
+                  "runAfter": {
+                    "一覧に失敗した理由を残す": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "続ける",
+                    "value": false
+                  }
+                }
+              }
+            },
+            "残りの行を一覧にする": {
+              "runAfter": {
+                "対象が無くなるまで繰り返す": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "@outputs('入力を整理する')?['テーブル']",
+                  "$select": "@outputs('入力を整理する')?['主キー']",
+                  "$filter": "createdon lt @{outputs('入力を整理する')?['基準の日時']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "paginationPolicy": {
+                  "minimumItemCount": 100000
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        },
+        "結果": {
+          "runAfter": {
+            "実際に削除するか": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "試し": "@not(outputs('入力を整理する')?['削除する'])",
+            "テーブル": "@outputs('入力を整理する')?['テーブル']",
+            "基準の日時 (UTC)": "@outputs('入力を整理する')?['基準の日時']",
+            "対象の件数": "@length(outputs('対象の行を一覧にする')?['body/value'])",
+            "削除した件数": "@variables('削除した件数')",
+            "残りの件数": "@if(outputs('入力を整理する')?['削除する'], length(outputs('残りの行を一覧にする')?['body/value']), length(outputs('対象の行を一覧にする')?['body/value']))",
+            "失敗の理由": "@variables('失敗の理由')"
+          }
+        },
+        "消し残りがあるか": {
+          "runAfter": {
+            "結果": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@outputs('入力を整理する')?['削除する']",
+                  true
+                ]
+              },
+              {
+                "greater": [
+                  "@outputs('結果')?['残りの件数']",
+                  0
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "失敗で終了する": {
+              "runAfter": {},
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "@{concat('消し残りが ', outputs('結果')?['残りの件数'], ' 件あります。', variables('失敗の理由'))}"
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

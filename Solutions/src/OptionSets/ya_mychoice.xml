@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<optionset Name="ya_mychoice" localizedName="MyChoice" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OptionSetType>picklist</OptionSetType>
+  <IsGlobal>1</IsGlobal>
+  <IntroducedVersion>1.0.0.3</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <ExternalTypeName></ExternalTypeName>
+  <displaynames>
+    <displayname description="MyChoice" languagecode="1041" />
+  </displaynames>
+  <Descriptions>
+    <Description description="" languagecode="1041" />
+  </Descriptions>
+  <options>
+    <option value="380530000" ExternalValue="">
+      <labels>
+        <label description="Choice1" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="380530001" ExternalValue="">
+      <labels>
+        <label description="Choice2" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+    <option value="380530002" ExternalValue="">
+      <labels>
+        <label description="Choice3" languagecode="1041" />
+      </labels>
+      <Descriptions>
+        <Description description="" languagecode="1041" />
+      </Descriptions>
+    </option>
+  </options>
+</optionset>

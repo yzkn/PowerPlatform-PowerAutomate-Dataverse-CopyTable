@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{7a984e73-ebac-4b24-8857-b061d881f72c}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ya_customerexname" select="1" icon="1" preview="1">
+        <row name="result" id="ya_customerexid">
+          <cell name="ya_customerexname" width="300" />
+          <cell name="ya_sex" width="90" />
+          <cell name="ya_birthdate" width="110" />
+          <cell name="ya_phonenumber" width="130" />
+          <cell name="ya_emailaddress" width="200" />
+          <cell name="ya_priority" width="90" />
+          <cell name="ya_myautonumber" width="140" />
+          <cell name="createdon" width="125" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>1</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="ya_customerex">
+          <attribute name="ya_customerexid" />
+          <attribute name="ya_customerexname" />
+          <attribute name="ya_sex" />
+          <attribute name="ya_birthdate" />
+          <attribute name="ya_phonenumber" />
+          <attribute name="ya_emailaddress" />
+          <attribute name="ya_priority" />
+          <attribute name="ya_myautonumber" />
+          <attribute name="createdon" />
+          <order attribute="ya_customerexname" descending="false" />
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0.0.3</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="顧客の高度な検索ビュー" languagecode="1041" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>

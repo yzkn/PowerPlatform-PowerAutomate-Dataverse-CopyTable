@@ -1,0 +1,142 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps-1": {
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedcommondataserviceforapps_216f1"
+        },
+        "runtimeSource": "embedded"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "ObjectId",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Object IDを指定してください（呼出元でworkflow()['tags']['xrmWorkflowId']で取得）",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": []
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "f95936d7-b363-46ed-b6b9-c14aca9b3144"
+          }
+        }
+      },
+      "actions": {
+        "GetSolutionName": {
+          "type": "Scope",
+          "actions": {
+            "Power_App_またはフローに応答する": {
+              "type": "Response",
+              "description": "outputs('ソリューションを取得する')?['body/uniquename'] \nbody('ソリューションを取得する') \nstring(workflow())",
+              "kind": "PowerApp",
+              "inputs": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "solutionuniquename": {
+                      "title": "SolutionUniqueName",
+                      "type": "string",
+                      "x-ms-content-hint": "TEXT",
+                      "x-ms-dynamically-added": true
+                    },
+                    "result": {
+                      "title": "Result",
+                      "type": "string",
+                      "x-ms-content-hint": "TEXT",
+                      "x-ms-dynamically-added": true
+                    },
+                    "workflow": {
+                      "title": "Workflow",
+                      "type": "string",
+                      "x-ms-content-hint": "TEXT",
+                      "x-ms-dynamically-added": true
+                    }
+                  },
+                  "additionalProperties": {}
+                },
+                "statusCode": 200,
+                "body": {
+                  "solutionuniquename": "@{outputs('ソリューションを取得する')?['body/uniquename']}",
+                  "result": "@{body('ソリューションを取得する')}",
+                  "workflow": "@{string(workflow())}"
+                }
+              },
+              "runAfter": {
+                "ソリューションを取得する": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "ソリューションを取得する": {
+              "type": "OpenApiConnection",
+              "description": "first(outputs('ソリューションコンポーネントを取得する')?['body/value'])?['_solutionid_value']",
+              "inputs": {
+                "parameters": {
+                  "entityName": "solutions",
+                  "recordId": "@first(outputs('ソリューションコンポーネントを取得する')?['body/value'])?['_solutionid_value']"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "GetItem",
+                  "connectionName": "shared_commondataserviceforapps-1"
+                }
+              },
+              "runAfter": {
+                "ソリューションコンポーネントを取得する": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "ソリューションコンポーネントを取得する": {
+              "type": "OpenApiConnection",
+              "description": "if(empty(coalesce(triggerBody()?['text'], '')), workflow()['tags']['xrmWorkflowId'], triggerBody()['text'])",
+              "inputs": {
+                "parameters": {
+                  "entityName": "solutioncomponents",
+                  "$select": "_solutionid_value",
+                  "$filter": "objectid eq '@{if(empty(coalesce(triggerBody()?['text'], '')), workflow()['tags']['xrmWorkflowId'], triggerBody()['text'])}'",
+                  "$top": 1
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "connectionName": "shared_commondataserviceforapps-1"
+                }
+              }
+            }
+          },
+          "runAfter": {}
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

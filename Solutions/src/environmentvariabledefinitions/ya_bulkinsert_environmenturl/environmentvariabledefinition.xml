@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="ya_bulkinsert_environmenturl">
+  <defaultvalue>https://yourorg.crm7.dynamics.com</defaultvalue>
+  <description default="Web API を呼び出す環境の URL。末尾の / は付けない (例: https://yourorg.crm7.dynamics.com)">
+    <label description="Web API を呼び出す環境の URL。末尾の / は付けない (例: https://yourorg.crm7.dynamics.com)" languagecode="1041" />
+  </description>
+  <displayname default="BulkInsert 環境の URL">
+    <label description="BulkInsert 環境の URL" languagecode="1041" />
+  </displayname>
+  <introducedversion>1.1.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>
