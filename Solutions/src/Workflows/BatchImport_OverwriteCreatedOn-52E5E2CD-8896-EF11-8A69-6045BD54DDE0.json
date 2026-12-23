@@ -1,0 +1,655 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedcommondataserviceforapps_216f1"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_webcontents": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedwebcontents_2c51d"
+        },
+        "api": {
+          "name": "shared_webcontents"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "BulkInsert 環境の URL (ya_bulkinsert_environmenturl)": {
+          "defaultValue": "https://yourorg.crm7.dynamics.com",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_bulkinsert_environmenturl",
+            "description": "Web API を呼び出す環境の URL。末尾の / は付けない (例: https://yourorg.crm7.dynamics.com)"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "SourceSchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "複製元テーブルのスキーマ名を指定してください（例：ya_Customer）",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "description": "複製先テーブルのスキーマ名を指定してください（例：ya_NewCustomer）",
+                  "title": "DestinationSchemaName",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                },
+                "text_3": {
+                  "title": "SourceCollectionSchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "複製元テーブルのスキーマ名の複数形を指定してください（例：ya_Customers）（省略可）",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_4": {
+                  "title": "DestinationCollectionSchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "複製先テーブルのスキーマ名の複数形を指定してください（例：ya_Customers）（省略可）",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_2": {
+                  "description": "レコード作成日を上書きする日付を指定してください",
+                  "title": "CreatedOn",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                },
+                "number": {
+                  "title": "1 回の件数",
+                  "type": "number",
+                  "x-ms-dynamically-added": true,
+                  "description": "1 回の要求で登録する件数 (1〜1000)。省略すると 100",
+                  "x-ms-content-hint": "NUMBER"
+                }
+              },
+              "required": [
+                "text",
+                "text_1"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "列名を変更する場合はここで定義する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "列名変更定義",
+                "type": "object",
+                "value": {
+                  "ya_Column": "ya_CustomerName",
+                  "ya_Column1": "ya_EmailAddress",
+                  "ya_Column2": "ya_PhoneNumber"
+                }
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "本文を初期化する": {
+          "runAfter": {
+            "列名を変更する場合はここで定義する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "本文",
+                "type": "array",
+                "value": []
+              }
+            ]
+          }
+        },
+        "失敗した行を初期化する": {
+          "runAfter": {
+            "本文を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "失敗した行",
+                "type": "array",
+                "value": []
+              }
+            ]
+          }
+        },
+        "登録し直した件数を初期化する": {
+          "runAfter": {
+            "失敗した行を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "登録し直した件数",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "IDを初期化する": {
+          "runAfter": {
+            "登録し直した件数を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "ID",
+                "type": "string",
+                "value": "@{guid()}"
+              }
+            ]
+          }
+        },
+        "改行を初期化する": {
+          "runAfter": {
+            "IDを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "改行",
+                "type": "string",
+                "value": "@{uriComponentToString('%0D%0A')}"
+              }
+            ]
+          }
+        },
+        "名前": {
+          "runAfter": {
+            "改行を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "元": "@{trim(triggerBody()['text'])}",
+            "先": "@{trim(triggerBody()['text_1'])}",
+            "元複": "@{if(empty(trim(coalesce(triggerBody()?['text_3'], ''))), concat(trim(triggerBody()['text']), 's'), trim(triggerBody()?['text_3']))}",
+            "先複": "@{if(empty(trim(coalesce(triggerBody()?['text_4'], ''))), concat(trim(triggerBody()['text_1']), 's'), trim(triggerBody()?['text_4']))}",
+            "作成日": "@{if(empty(trim(coalesce(triggerBody()?['text_2'], ''))), utcNow(), trim(triggerBody()?['text_2']))}",
+            "1 回の件数": "@min(1000, max(1, int(coalesce(triggerBody()?['number'], 100))))"
+          }
+        },
+        "列定義を取得する": {
+          "runAfter": {
+            "名前": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "元テーブル列定義を取得する": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_webcontents",
+                  "operationId": "InvokeHttp",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+                },
+                "parameters": {
+                  "request/method": "GET",
+                  "request/url": "@{parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)')}/api/data/v9.2/EntityDefinitions(LogicalName='@{toLower(outputs('名前')?['元'])}')/Attributes",
+                  "request/headers": {
+                    "Content-Type": "application/json; charset=utf-8",
+                    "OData-MaxVersion": "4.0",
+                    "OData-Version": "4.0",
+                    "Accept": "application/json"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "カスタム列の抽出": {
+              "runAfter": {
+                "元テーブル列定義を取得する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('元テーブル列定義を取得する')?['value']",
+                "where": "@and(equals(item()?['IsCustomAttribute'], true), equals(item()?['AttributeOf'], null))"
+              }
+            },
+            "コピーする列": {
+              "runAfter": {
+                "カスタム列の抽出": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('カスタム列の抽出')",
+                "where": "@and(equals(item()?['IsValidForCreate'], true), or(equals(item()?['AttributeTypeName']?['Value'], 'MultiSelectPicklistType'), not(contains(createArray('Virtual', 'Uniqueidentifier', 'Lookup', 'Customer', 'Owner', 'EntityName', 'PartyList', 'State', 'Status', 'ManagedProperty'), item()?['AttributeType']))))"
+              }
+            },
+            "コピーしない列": {
+              "runAfter": {
+                "コピーする列": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('カスタム列の抽出')",
+                "where": "@not(and(equals(item()?['IsValidForCreate'], true), or(equals(item()?['AttributeTypeName']?['Value'], 'MultiSelectPicklistType'), not(contains(createArray('Virtual', 'Uniqueidentifier', 'Lookup', 'Customer', 'Owner', 'EntityName', 'PartyList', 'State', 'Status', 'ManagedProperty'), item()?['AttributeType'])))))"
+              }
+            },
+            "コピーしない列の名前": {
+              "runAfter": {
+                "コピーしない列": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@body('コピーしない列')",
+                "select": "@item()?['SchemaName']"
+              }
+            },
+            "列対応関係": {
+              "runAfter": {
+                "コピーしない列の名前": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@body('コピーする列')",
+                "select": {
+                  "元": "@item()?['LogicalName']",
+                  "先": "@toLower(if(empty(string(variables('列名変更定義')?[replace(replace(item()?['SchemaName'], outputs('名前')?['元複'], outputs('名前')?['先複']), outputs('名前')?['元'], outputs('名前')?['先'])])), replace(replace(item()?['SchemaName'], outputs('名前')?['元複'], outputs('名前')?['先複']), outputs('名前')?['元'], outputs('名前')?['先']), string(variables('列名変更定義')?[replace(replace(item()?['SchemaName'], outputs('名前')?['元複'], outputs('名前')?['先複']), outputs('名前')?['元'], outputs('名前')?['先'])])))"
+                }
+              }
+            },
+            "元の列の名前": {
+              "runAfter": {
+                "列対応関係": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@body('列対応関係')",
+                "select": "@item()?['元']"
+              }
+            }
+          }
+        },
+        "複製元テーブルの行を一覧にする": {
+          "runAfter": {
+            "列定義を取得する": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "@toLower(outputs('名前')?['元複'])",
+              "$select": "@{join(body('元の列の名前'), ',')},@{concat(toLower(outputs('名前')?['元']), 'id')}"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 100000
+            }
+          }
+        },
+        "本文を作る": {
+          "runAfter": {
+            "複製元テーブルの行を一覧にする": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "IDと作成日を書く": {
+              "runAfter": {},
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('複製元テーブルの行を一覧にする')?['body/value']",
+                "select": "@concat('{\"', concat(toLower(outputs('名前')?['先']), 'id'), '\":\"', item()?[concat(toLower(outputs('名前')?['元']), 'id')], '\",\"overriddencreatedon\":\"', outputs('名前')?['作成日'], '\"')"
+              }
+            },
+            "本文を設定する": {
+              "runAfter": {
+                "IDと作成日を書く": [
+                  "Succeeded"
+                ]
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "本文",
+                "value": "@body('IDと作成日を書く')"
+              }
+            },
+            "列ごとに本文へ足す": {
+              "runAfter": {
+                "本文を設定する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "foreach": "@body('列対応関係')",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "値を足す": {
+                  "runAfter": {},
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@if(equals(length(outputs('複製元テーブルの行を一覧にする')?['body/value']), 0), json('[]'), range(0, length(outputs('複製元テーブルの行を一覧にする')?['body/value'])))",
+                    "select": "@concat(variables('本文')[item()], if(equals(outputs('複製元テーブルの行を一覧にする')?['body/value']?[item()]?[items('列ごとに本文へ足す')?['元']], null), '', concat(',\"', items('列ごとに本文へ足す')?['先'], '\":', substring(string(createArray(outputs('複製元テーブルの行を一覧にする')?['body/value']?[item()]?[items('列ごとに本文へ足す')?['元']])), 1, sub(length(string(createArray(outputs('複製元テーブルの行を一覧にする')?['body/value']?[item()]?[items('列ごとに本文へ足す')?['元']]))), 2)))))"
+                  }
+                },
+                "足した本文を設定する": {
+                  "runAfter": {
+                    "値を足す": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "本文",
+                    "value": "@body('値を足す')"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "分割して登録する": {
+          "runAfter": {
+            "本文を作る": [
+              "Succeeded"
+            ]
+          },
+          "type": "Foreach",
+          "foreach": "@if(equals(length(outputs('複製元テーブルの行を一覧にする')?['body/value']), 0), json('[]'), range(0, div(add(length(outputs('複製元テーブルの行を一覧にする')?['body/value']), sub(outputs('名前')?['1 回の件数'], 1)), outputs('名前')?['1 回の件数'])))",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 4
+            }
+          },
+          "actions": {
+            "リクエスト本文の部品を作成する": {
+              "runAfter": {},
+              "type": "Select",
+              "inputs": {
+                "from": "@take(skip(variables('本文'), mul(items('分割して登録する'), outputs('名前')?['1 回の件数'])), outputs('名前')?['1 回の件数'])",
+                "select": "@concat('--batch_', variables('ID'), variables('改行'), 'Content-Type: application/http', variables('改行'), 'Content-Transfer-Encoding: binary', variables('改行'), variables('改行'), 'POST ', concat(parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)'), '/api/data/v9.2/', toLower(outputs('名前')?['先複'])), ' HTTP/1.1', variables('改行'), 'Content-Type: application/json;type=entry', variables('改行'), variables('改行'), item(), '}', variables('改行'))"
+              }
+            },
+            "リクエスト本文batchを作成する": {
+              "runAfter": {
+                "リクエスト本文の部品を作成する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@{concat(join(body('リクエスト本文の部品を作成する'), variables('改行')), variables('改行'), '--batch_', variables('ID'), '--', variables('改行'))}"
+            },
+            "レコードを挿入する": {
+              "runAfter": {
+                "リクエスト本文batchを作成する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_webcontents",
+                  "operationId": "InvokeHttp",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+                },
+                "parameters": {
+                  "request/method": "POST",
+                  "request/url": "@{parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)')}/api/data/v9.2/$batch",
+                  "request/headers": {
+                    "Content-Type": "multipart/mixed;boundary=batch_@{variables('ID')}",
+                    "Prefer": "odata.continue-on-error",
+                    "OData-MaxVersion": "4.0",
+                    "OData-Version": "4.0",
+                    "Accept": "application/json"
+                  },
+                  "request/body": "@outputs('リクエスト本文batchを作成する')"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          }
+        },
+        "照合する": {
+          "runAfter": {
+            "分割して登録する": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "複製先テーブルの行を一覧にする": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "@toLower(outputs('名前')?['先複'])",
+                  "$select": "@{concat(toLower(outputs('名前')?['先']), 'id')}"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "paginationPolicy": {
+                  "minimumItemCount": 100000
+                }
+              }
+            },
+            "複製先のID": {
+              "runAfter": {
+                "複製先テーブルの行を一覧にする": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('複製先テーブルの行を一覧にする')?['body/value']",
+                "select": "@item()?[concat(toLower(outputs('名前')?['先']), 'id')]"
+              }
+            },
+            "登録できていない行": {
+              "runAfter": {
+                "複製先のID": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@if(equals(length(outputs('複製元テーブルの行を一覧にする')?['body/value']), 0), json('[]'), range(0, length(outputs('複製元テーブルの行を一覧にする')?['body/value'])))",
+                "where": "@not(contains(body('複製先のID'), outputs('複製元テーブルの行を一覧にする')?['body/value']?[item()]?[concat(toLower(outputs('名前')?['元']), 'id')]))"
+              }
+            },
+            "1 行ずつ登録して理由を調べる": {
+              "runAfter": {
+                "登録できていない行": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "foreach": "@take(body('登録できていない行'), 20)",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "1 行を登録する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_webcontents",
+                      "operationId": "InvokeHttp",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+                    },
+                    "parameters": {
+                      "request/method": "POST",
+                      "request/url": "@{concat(parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)'), '/api/data/v9.2/', toLower(outputs('名前')?['先複']))}",
+                      "request/headers": {
+                        "Content-Type": "application/json; charset=utf-8",
+                        "OData-MaxVersion": "4.0",
+                        "OData-Version": "4.0",
+                        "Accept": "application/json"
+                      },
+                      "request/body": "@{variables('本文')[items('1 行ずつ登録して理由を調べる')]}}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "登録し直した件数に加える": {
+                  "runAfter": {
+                    "1 行を登録する": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "IncrementVariable",
+                  "inputs": {
+                    "name": "登録し直した件数",
+                    "value": 1
+                  }
+                },
+                "失敗した行に加える": {
+                  "runAfter": {
+                    "1 行を登録する": [
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "失敗した行",
+                    "value": {
+                      "行番号": "@add(items('1 行ずつ登録して理由を調べる'), 1)",
+                      "ID": "@outputs('複製元テーブルの行を一覧にする')?['body/value']?[items('1 行ずつ登録して理由を調べる')]?[concat(toLower(outputs('名前')?['元']), 'id')]",
+                      "理由": "@{coalesce(outputs('1 行を登録する')?['body']?['error']?['message'], string(outputs('1 行を登録する')?['body']), '応答がありません')}"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "結果": {
+          "runAfter": {
+            "照合する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "元の件数": "@length(outputs('複製元テーブルの行を一覧にする')?['body/value'])",
+            "登録できた件数": "@sub(length(outputs('複製元テーブルの行を一覧にする')?['body/value']), sub(length(body('登録できていない行')), variables('登録し直した件数')))",
+            "登録できなかった件数": "@sub(length(body('登録できていない行')), variables('登録し直した件数'))",
+            "登録できなかった行 (先頭の 20 件)": "@variables('失敗した行')",
+            "コピーしない列": "@body('コピーしない列の名前')"
+          }
+        },
+        "登録できなかった行があるか": {
+          "runAfter": {
+            "結果": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "greater": [
+              "@outputs('結果')?['登録できなかった件数']",
+              0
+            ]
+          },
+          "actions": {
+            "失敗で終了する": {
+              "runAfter": {},
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "@{concat('登録できなかった行が ', outputs('結果')?['登録できなかった件数'], ' 件あります。「結果」のアクションで、行と理由を確認してください。')}"
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

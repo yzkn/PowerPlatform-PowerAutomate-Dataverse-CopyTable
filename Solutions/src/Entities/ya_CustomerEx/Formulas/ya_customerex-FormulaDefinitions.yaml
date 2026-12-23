@@ -1,0 +1,1 @@
+ya_myformula: =DateAdd(UTCNow(),-1,TimeUnit.Years)

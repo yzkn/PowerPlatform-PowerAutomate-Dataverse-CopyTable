@@ -1,0 +1,3448 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_webcontents": {
+        "api": {
+          "name": "shared_webcontents"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedwebcontents_2c51d"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "BulkInsert 環境の URL (ya_bulkinsert_environmenturl)": {
+          "defaultValue": "https://yourorg.crm7.dynamics.com",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_bulkinsert_environmenturl",
+            "description": "Web API を呼び出す環境の URL。末尾の / は付けない (例: https://yourorg.crm7.dynamics.com)"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "SourceSchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "複製元テーブルのスキーマ名を指定してください（例：ya_Customer）",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "description": "複製先テーブルのスキーマ名を指定してください（例：ya_NewCustomer）",
+                  "title": "DestinationSchemaName",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                },
+                "text_3": {
+                  "title": "SourceCollectionSchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "複製元テーブルのスキーマ名の複数形を指定してください（例：ya_Customers）（省略可）",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_4": {
+                  "title": "DestinationCollectionSchemaName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "複製先テーブルのスキーマ名の複数形を指定してください（例：ya_Customers）（省略可）",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_5": {
+                  "title": "MSCRM.SolutionUniqueName",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "ソリューション名を指定してください（例：examplesolution）",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text",
+                "text_1"
+              ]
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "31f5c8f4-0799-4ef3-9d6c-78d4d540eab0"
+          }
+        }
+      },
+      "actions": {
+        "OrganizationURI": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "組URI",
+                "type": "string",
+                "value": "@{parameters('BulkInsert 環境の URL (ya_bulkinsert_environmenturl)')}"
+              }
+            ]
+          },
+          "runAfter": {
+            "SchemaNames": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "91014e03-f641-4405-85c2-baf48ad847db"
+          }
+        },
+        "SchemaNames": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "名",
+                "type": "object",
+                "value": {
+                  "元ス": "@{triggerBody()['text']}",
+                  "先ス": "@{triggerBody()['text_1']}",
+                  "元ス複": "@{if(empty(coalesce(triggerBody()?['text_3'], '')), concat(triggerBody()['text'], 's'), triggerBody()['text_3'])}",
+                  "先ス複": "@{if(empty(coalesce(triggerBody()?['text_4'], '')), concat(triggerBody()['text_1'], 's'), triggerBody()['text_4'])}",
+                  "元論": "@{toLower(triggerBody()['text'])}",
+                  "先論": "@{toLower(triggerBody()['text_1'])}",
+                  "元論複": "@{toLower(if(empty(coalesce(triggerBody()?['text_3'], '')), concat(triggerBody()['text'], 's'), triggerBody()['text_3']))}",
+                  "先論複": "@{toLower(if(empty(coalesce(triggerBody()?['text_4'], '')), concat(triggerBody()['text_1'], 's'), triggerBody()['text_4']))}"
+                }
+              }
+            ]
+          },
+          "runAfter": {
+            "列名を変更する場合はここで定義する": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "1eba8a37-2f36-47c3-a956-bdc9b53fcabb"
+          }
+        },
+        "列名を変更する場合はここで定義する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "列名変更定義",
+                "type": "object",
+                "value": {
+                  "ya_OldColumn": "ya_CustomerName",
+                  "ya_OldColumn1": "ya_EmailAddress",
+                  "ya_OldColumn2": "ya_PhoneNumber"
+                }
+              }
+            ]
+          },
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "fbb22498-e24a-416b-ba20-32f49fe9265a"
+          }
+        },
+        "単列定義を初期化する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "単列定義",
+                "type": "object"
+              }
+            ]
+          },
+          "runAfter": {
+            "GlobalOptionSetOdataBindを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "3c290a5b-5642-4ae1-b597-cb21aa34ca31"
+          }
+        },
+        "引数が空ならば": {
+          "type": "If",
+          "description": "empty(coalesce(triggerBody()?['text_5'], ''))",
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@empty(coalesce(triggerBody()?['text_5'], ''))",
+                  "@true"
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "SolutionUniqueNameをフローから設定": {
+              "type": "SetVariable",
+              "description": "body('子フローGetSolutionNameの実行')?['solutionuniquename']",
+              "inputs": {
+                "name": "SolutionUniqueName",
+                "value": "@body('子フローGetSolutionNameの実行')?['solutionuniquename']"
+              },
+              "runAfter": {
+                "子フローGetSolutionNameの実行": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "d8a91036-b2cf-4a51-acaf-c273c62e1f27"
+              }
+            },
+            "子フローGetSolutionNameの実行": {
+              "type": "Workflow",
+              "inputs": {
+                "host": {
+                  "workflowReferenceName": "94d79eb9-5b96-ef11-8a69-6045bd54dde0"
+                }
+              },
+              "metadata": {
+                "operationMetadataId": "8e88b2fd-51d7-4bb5-9451-75cb0002ec3d"
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "SolutionUniqueNameを引数から設定": {
+                "type": "SetVariable",
+                "description": "triggerBody()?['text_5']",
+                "inputs": {
+                  "name": "SolutionUniqueName",
+                  "value": "@triggerBody()?['text_5']"
+                },
+                "metadata": {
+                  "operationMetadataId": "5b7092cd-6a5b-45ee-b36a-658cdde8cb50"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "SolutionUniqueNameを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "7b804adb-302c-4c4e-9179-73f5456a0adf"
+          }
+        },
+        "SolutionUniqueNameを初期化する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "SolutionUniqueName",
+                "type": "string"
+              }
+            ]
+          },
+          "runAfter": {
+            "OrganizationURI": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "fc552450-be08-43a4-8696-b0724ac119a0"
+          }
+        },
+        "GlobalOptionSetOdataBindを初期化する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "GlobalOptionSetOdataBind",
+                "type": "string",
+                "value": "GlobalOptionSet@odata.bind"
+              }
+            ]
+          },
+          "runAfter": {
+            "引数が空ならば": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "fc3d2d17-0c2f-414f-8092-62065924f03e"
+          }
+        },
+        "itemPicklistReplacedを初期化する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "itemPicklistReplaced",
+                "type": "object"
+              }
+            ]
+          },
+          "runAfter": {
+            "単列定義を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "b1776d32-a17b-4681-8641-d01a9ebf27ac"
+          }
+        },
+        "スキップされた列を初期化する": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "スキップされた列",
+                "type": "array"
+              }
+            ]
+          },
+          "runAfter": {
+            "itemPicklistReplacedを初期化する": [
+              "Succeeded"
+            ]
+          }
+        },
+        "プライマリ名の列の配列ID除去": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "プライマリ名の列の配列",
+                "type": "array"
+              }
+            ]
+          },
+          "runAfter": {
+            "スキップされた列を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "55813edd-9b1d-4413-992d-93275273d83d"
+          }
+        },
+        "テーブル定義を初期化する": {
+          "runAfter": {
+            "プライマリ名の列の配列ID除去": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "テーブル定義",
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "列配列を初期化する": {
+          "runAfter": {
+            "テーブル定義を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "列配列",
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "マージドを初期化する": {
+          "runAfter": {
+            "列配列を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "マージド",
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "作れなかった列を初期化する": {
+          "runAfter": {
+            "マージドを初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "作れなかった列",
+                "type": "array",
+                "value": []
+              }
+            ]
+          }
+        },
+        "定義を取得する": {
+          "runAfter": {
+            "作れなかった列を初期化する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "元テーブル定義の取得": {
+              "type": "OpenApiConnection",
+              "description": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')",
+              "inputs": {
+                "parameters": {
+                  "request/method": "GET",
+                  "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')",
+                  "request/headers": {
+                    "Content-Type": "application/json; charset=utf-8",
+                    "OData-MaxVersion": "4.0",
+                    "OData-Version": "4.0",
+                    "Accept": "application/json"
+                  }
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                  "operationId": "InvokeHttp",
+                  "connectionName": "shared_webcontents"
+                }
+              },
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+              }
+            },
+            "元テーブル定義の解析": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@body('元テーブル定義の取得')",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "@@odata.context": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ActivityTypeMask": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "AutoRouteToOwnerQueue": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "CanTriggerWorkflow": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "EntityHelpUrlEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsDocumentManagementEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsOneNoteIntegrationEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsInteractionCentricEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsKnowledgeManagementEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsSLAEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsBPFEntity": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsDocumentRecommendationsEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsMSTeamsIntegrationEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "AutoCreateAccessTeams": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsActivity": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsActivityParty": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsRetrieveAuditEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsRetrieveMultipleAuditEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsArchivalEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsRetentionEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "ClusterMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "IsAvailableOffline": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsChildEntity": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsAIRUpdated": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsCustomEntity": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsBusinessProcessEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "SyncToExternalSearchIndex": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsOptimisticConcurrencyEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "ChangeTrackingEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsImportable": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsIntersect": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsManaged": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsEnabledForCharts": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsEnabledForTrace": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsValidForAdvancedFind": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "DaysSinceRecordLastModified": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "MobileOfflineFilters": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "IsReadingPaneEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsQuickCreateEnabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "LogicalName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ObjectTypeCode": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "OwnershipType": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "PrimaryNameAttribute": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "PrimaryIdAttribute": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ReportViewName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "SchemaName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "IntroducedVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "IsStateModelAware": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "EnforceStateTransitions": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "LogicalCollectionName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "CollectionSchemaName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "EntitySetName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "IsEnabledForExternalChannels": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsPrivate": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "UsesBusinessDataLabelTable": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsLogicalEntity": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "HasNotes": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "HasActivities": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "HasFeedback": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "IsSolutionAware": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "CreatedOn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ModifiedOn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "HasEmailAddresses": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "OwnerIdType": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "TableType": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "Description": {
+                      "type": "object",
+                      "properties": {
+                        "LocalizedLabels": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "Label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "LanguageCode": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "IsManaged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "HasChanged": {}
+                            },
+                            "required": []
+                          }
+                        },
+                        "UserLocalizedLabel": {
+                          "type": "object",
+                          "properties": {
+                            "Label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "LanguageCode": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "IsManaged": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "HasChanged": {}
+                          }
+                        }
+                      }
+                    },
+                    "DisplayCollectionName": {
+                      "type": "object",
+                      "properties": {
+                        "LocalizedLabels": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "Label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "LanguageCode": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "IsManaged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "HasChanged": {}
+                            },
+                            "required": []
+                          }
+                        },
+                        "UserLocalizedLabel": {
+                          "type": "object",
+                          "properties": {
+                            "Label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "LanguageCode": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "IsManaged": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "HasChanged": {}
+                          }
+                        }
+                      }
+                    },
+                    "DisplayName": {
+                      "type": "object",
+                      "properties": {
+                        "LocalizedLabels": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "Label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "LanguageCode": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "IsManaged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "HasChanged": {}
+                            },
+                            "required": []
+                          }
+                        },
+                        "UserLocalizedLabel": {
+                          "type": "object",
+                          "properties": {
+                            "Label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "LanguageCode": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "IsManaged": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "HasChanged": {}
+                          }
+                        }
+                      }
+                    },
+                    "IsAuditEnabled": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsValidForQueue": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsConnectionsEnabled": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsCustomizable": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsRenameable": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsMappable": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsDuplicateDetectionEnabled": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanCreateAttributes": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanCreateForms": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanCreateViews": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanCreateCharts": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanBeRelatedEntityInRelationship": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanBePrimaryEntityInRelationship": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanBeInManyToMany": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanBeInCustomEntityAssociation": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanEnableSyncToExternalSearchIndex": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanModifyAdditionalSettings": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanChangeHierarchicalRelationship": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "CanChangeTrackingBeEnabled": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsMailMergeEnabled": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsVisibleInMobile": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsVisibleInMobileClient": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsReadOnlyInMobileClient": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "IsOfflineInMobileClient": {
+                      "type": "object",
+                      "properties": {
+                        "Value": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "CanBeChanged": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ManagedPropertyLogicalName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "Privileges": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "CanBeBasic": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeDeep": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeGlobal": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeLocal": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeEntityReference": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeParentEntityReference": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeRecordFilter": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "Name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "PrivilegeId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "PrivilegeType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": []
+                      }
+                    },
+                    "Settings": {
+                      "type": [
+                        "array",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "元テーブル定義の取得": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "71974d9f-32ad-4afc-8fc3-87c9a7aa61f4"
+              }
+            },
+            "元テーブル列定義を取得する": {
+              "type": "OpenApiConnection",
+              "description": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes",
+              "inputs": {
+                "parameters": {
+                  "request/method": "GET",
+                  "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes",
+                  "request/headers": {
+                    "Content-Type": "application/json; charset=utf-8",
+                    "OData-MaxVersion": "4.0",
+                    "OData-Version": "4.0",
+                    "Accept": "application/json"
+                  }
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                  "operationId": "InvokeHttp",
+                  "connectionName": "shared_webcontents"
+                }
+              },
+              "runAfter": {
+                "元テーブル定義の解析": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+              }
+            },
+            "元テーブル列定義の解析": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@body('元テーブル列定義を取得する')",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "@@odata.context": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "value": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "@@odata.type": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "Targets": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "Format": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "AttributeOf": {},
+                          "AttributeType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ColumnNumber": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "DeprecatedVersion": {},
+                          "IntroducedVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "EntityLogicalName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "IsCustomAttribute": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsPrimaryId": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsValidODataAttribute": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsPrimaryName": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsValidForCreate": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsValidForRead": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsValidForUpdate": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeSecuredForRead": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeSecuredForCreate": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "CanBeSecuredForUpdate": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsSecured": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsRetrievable": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsFilterable": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsSearchable": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsManaged": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "LinkedAttributeId": {},
+                          "LogicalName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "IsValidForForm": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsRequiredForForm": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsValidForGrid": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "SchemaName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ExternalName": {},
+                          "IsLogical": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "IsDataSourceSecret": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "InheritsFrom": {},
+                          "CreatedOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ModifiedOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "SourceType": {},
+                          "AutoNumberFormat": {},
+                          "HasChanged": {},
+                          "AttributeTypeName": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "Description": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "LocalizedLabels": {
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
+                                "items": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "Label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "LanguageCode": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ]
+                                    },
+                                    "IsManaged": {
+                                      "type": [
+                                        "boolean",
+                                        "null"
+                                      ]
+                                    },
+                                    "HasChanged": {}
+                                  },
+                                  "required": []
+                                }
+                              },
+                              "UserLocalizedLabel": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "Label": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "LanguageCode": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "IsManaged": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "HasChanged": {}
+                                }
+                              }
+                            }
+                          },
+                          "DisplayName": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "LocalizedLabels": {
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
+                                "items": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "Label": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "LanguageCode": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ]
+                                    },
+                                    "IsManaged": {
+                                      "type": [
+                                        "boolean",
+                                        "null"
+                                      ]
+                                    },
+                                    "HasChanged": {}
+                                  },
+                                  "required": []
+                                }
+                              },
+                              "UserLocalizedLabel": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "Label": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "LanguageCode": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "IsManaged": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "HasChanged": {}
+                                }
+                              }
+                            }
+                          },
+                          "IsAuditEnabled": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "IsGlobalFilterEnabled": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "IsSortableEnabled": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "IsCustomizable": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "IsRenameable": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "IsValidForAdvancedFind": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "RequiredLevel": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "CanModifyAdditionalSettings": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "Settings": {
+                            "type": [
+                              "array",
+                              "null"
+                            ]
+                          },
+                          "ImeMode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "MaxLength": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "YomiOf": {},
+                          "IsLocalizable": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "DatabaseLength": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "FormulaDefinition": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "SourceTypeMask": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "FormatName": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "MinSupportedValue": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "MaxSupportedValue": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "DateTimeBehavior": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "CanChangeDateTimeBehavior": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "Value": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "CanBeChanged": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "ManagedPropertyLogicalName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "required": []
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "元テーブル列定義を取得する": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "9184dbb6-fd65-456d-8542-55852889b265"
+              }
+            },
+            "元テーブル定義ID除去": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "テーブル定義",
+                "value": "@addProperty(removeProperty(json(replace(replace(replace(replace(string(body('元テーブル定義の解析')), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?['元ス'], variables('名')?['先ス']), variables('名')?['元論複'], variables('名')?['先論複']), variables('名')?['元論'], variables('名')?['先論'])), 'MetadataId'), 'MetadataId', guid())"
+              },
+              "runAfter": {
+                "元テーブル列定義の解析": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "列配列": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "列配列",
+                "value": "@json(replace(replace(replace(replace(string(body('元テーブル列定義の解析')?['value']), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?['元ス'], variables('名')?['先ス']), variables('名')?['元論複'], variables('名')?['先論複']), variables('名')?['元論'], variables('名')?['先論']))"
+              },
+              "runAfter": {
+                "元テーブル定義ID除去": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "テーブルを作る": {
+          "runAfter": {
+            "定義を取得する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "プライマリ名の列の配列": {
+              "type": "Query",
+              "description": "equals(item()['IsPrimaryName'], true)",
+              "inputs": {
+                "from": "@variables('列配列')",
+                "where": "@equals(item()['IsPrimaryName'], true)"
+              },
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "f1fa2aff-0c39-4b0f-abf2-3d8af0f6494f"
+              }
+            },
+            "For_each": {
+              "type": "Foreach",
+              "description": "outputs('プライマリ名の列の配列')['body']",
+              "foreach": "@outputs('プライマリ名の列の配列')['body']",
+              "actions": {
+                "プライマリ名の列の配列に追加": {
+                  "type": "AppendToArrayVariable",
+                  "description": "variables('単列定義')",
+                  "inputs": {
+                    "name": "プライマリ名の列の配列",
+                    "value": "@variables('単列定義')"
+                  },
+                  "runAfter": {
+                    "列名の置換先が定義されていたら（プライマリ名の列）": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "93dfc1f2-7cd2-400f-918d-19d3e9f42336"
+                  }
+                },
+                "列名の置換先が定義されていたら（プライマリ名の列）": {
+                  "type": "If",
+                  "description": "string(variables('列名変更定義')?[item()['SchemaName']]) is not equal to ''",
+                  "expression": {
+                    "and": [
+                      {
+                        "not": {
+                          "equals": [
+                            "@string(variables('列名変更定義')?[item()['SchemaName']])",
+                            ""
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "プライマリ名の列置換": {
+                      "type": "SetVariable",
+                      "description": "json(replace(string(removeProperty(item(),'MetadataId')),item()['SchemaName'],variables('列名変更定義')?[item()['SchemaName']]))",
+                      "inputs": {
+                        "name": "単列定義",
+                        "value": "@json(replace(string(removeProperty(item(),'MetadataId')),item()['SchemaName'],variables('列名変更定義')?[item()['SchemaName']]))"
+                      },
+                      "metadata": {
+                        "operationMetadataId": "a2e3169d-8eb8-40a1-bac9-3fdd3805b600"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "プライマリ名の列": {
+                        "type": "SetVariable",
+                        "description": "removeProperty(item(), 'MetadataId')",
+                        "inputs": {
+                          "name": "単列定義",
+                          "value": "@removeProperty(item(), 'MetadataId')"
+                        },
+                        "metadata": {
+                          "operationMetadataId": "764523cd-d47f-47ad-911c-f499debe3ace"
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "単列定義を空にする（プライマリ名の列）": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "34099b66-557b-4e0c-b2bc-dbd3a749bef4"
+                  }
+                },
+                "単列定義を空にする（プライマリ名の列）": {
+                  "type": "SetVariable",
+                  "description": "null",
+                  "inputs": {
+                    "name": "単列定義",
+                    "value": "@null"
+                  },
+                  "metadata": {
+                    "operationMetadataId": "ffeda175-ab4e-4548-ae98-353c18f3a322"
+                  }
+                }
+              },
+              "runAfter": {
+                "プライマリ名の列の配列": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "6a4f06e1-bc56-4d12-9a1b-a1c11dc800d4"
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            },
+            "マージド": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "マージド",
+                "value": "@addProperty(variables('テーブル定義'), 'Attributes',variables('プライマリ名の列の配列'))"
+              },
+              "runAfter": {
+                "For_each": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "テーブルを作成する": {
+              "type": "OpenApiConnection",
+              "description": "(環境の URL)",
+              "inputs": {
+                "parameters": {
+                  "request/method": "POST",
+                  "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions",
+                  "request/headers": {
+                    "Content-Type": "application/json; charset=utf-8",
+                    "OData-MaxVersion": "4.0",
+                    "OData-Version": "4.0",
+                    "Accept": "application/json",
+                    "MSCRM.SolutionUniqueName": "@{variables('SolutionUniqueName')}"
+                  },
+                  "request/body": "@variables('マージド')"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                  "operationId": "InvokeHttp",
+                  "connectionName": "shared_webcontents"
+                }
+              },
+              "runAfter": {
+                "マージド": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+              }
+            }
+          }
+        },
+        "列を作る": {
+          "runAfter": {
+            "テーブルを作る": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "カスタム列": {
+              "type": "Query",
+              "description": "and(equals(item()['IsCustomAttribute'], true), not(equals(item()['IsPrimaryName'], true)))",
+              "inputs": {
+                "from": "@variables('列配列')",
+                "where": "@and(equals(item()['IsCustomAttribute'], true), not(equals(item()['IsPrimaryName'], true)))"
+              },
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "f1fa2aff-0c39-4b0f-abf2-3d8af0f6494f"
+              }
+            },
+            "CustomAttributeに適用する": {
+              "type": "Foreach",
+              "foreach": "@body('カスタム列')",
+              "actions": {
+                "Virtual列通貨型Base列の場合": {
+                  "type": "If",
+                  "description": "items('CustomAttributeに適用する')?['AttributeType'] items('CustomAttributeに適用する')?['IsBaseCurrency'] items('CustomAttributeに適用する')?['DisplayName']?['UserLocalizedLabel']",
+                  "expression": {
+                    "or": [
+                      {
+                        "and": [
+                          {
+                            "equals": [
+                              "@items('CustomAttributeに適用する')?['AttributeType']",
+                              "Money"
+                            ]
+                          },
+                          {
+                            "equals": [
+                              "@items('CustomAttributeに適用する')?['IsBaseCurrency']",
+                              "@true"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "equals": [
+                          "@items('CustomAttributeに適用する')?['AttributeType']",
+                          "Uniqueidentifier"
+                        ]
+                      },
+                      {
+                        "equals": [
+                          "@items('CustomAttributeに適用する')?['DisplayName']?['UserLocalizedLabel']",
+                          "@null"
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "配列変数スキップされた列に追加": {
+                      "type": "AppendToArrayVariable",
+                      "description": "items('CustomAttributeに適用する')",
+                      "inputs": {
+                        "name": "スキップされた列",
+                        "value": "@items('CustomAttributeに適用する')"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "通常列／選択肢列を作成する": {
+                        "type": "OpenApiConnection",
+                        "description": "(環境の URL) variables('LogicalNames')?['Dest'] removeProperty(item(), 'MetadataId') replace(string(variables('単列定義')), 'GlobalOptionSetOdataBind', outputs('GlobalOptionSetOdataBind'))",
+                        "inputs": {
+                          "parameters": {
+                            "request/method": "POST",
+                            "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['先論']}')/Attributes",
+                            "request/headers": {
+                              "Content-Type": "application/json; charset=utf-8",
+                              "OData-MaxVersion": "4.0",
+                              "OData-Version": "4.0",
+                              "Accept": "application/json",
+                              "MSCRM.SolutionUniqueName": "@{variables('SolutionUniqueName')}"
+                            },
+                            "request/body": "@replace(string(variables('単列定義')), 'GlobalOptionSetOdataBind', outputs('GlobalOptionSetOdataBind'))"
+                          },
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                            "operationId": "InvokeHttp",
+                            "connectionName": "shared_webcontents"
+                          }
+                        },
+                        "runAfter": {
+                          "GlobalOptionSetOdataBind": [
+                            "Succeeded"
+                          ]
+                        },
+                        "metadata": {
+                          "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+                        }
+                      },
+                      "GlobalOptionSetOdataBind": {
+                        "type": "Compose",
+                        "inputs": "@'GlobalOptionSet@odata.bind'",
+                        "runAfter": {
+                          "複数選択肢列の場合": [
+                            "Succeeded"
+                          ]
+                        },
+                        "metadata": {
+                          "operationMetadataId": "d2e02be8-fb2b-4d75-846f-a34411f901a1"
+                        }
+                      },
+                      "複数選択肢列の場合": {
+                        "type": "If",
+                        "description": "@{items('CustomAttributeに適用する')?['@odata.type']}",
+                        "expression": {
+                          "and": [
+                            {
+                              "equals": [
+                                "@items('CustomAttributeに適用する')?['@odata.type']",
+                                "#Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata"
+                              ]
+                            }
+                          ]
+                        },
+                        "actions": {
+                          "元テーブル複数選択肢列定義を取得する": {
+                            "type": "OpenApiConnection",
+                            "description": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes(LogicalName='@{items('CustomAttributeに適用する')?['LogicalName']}')/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$expand=OptionSet",
+                            "inputs": {
+                              "parameters": {
+                                "request/method": "GET",
+                                "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes(LogicalName='@{items('CustomAttributeに適用する')?['LogicalName']}')/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$expand=OptionSet,GlobalOptionSet",
+                                "request/headers": {
+                                  "Content-Type": "application/json; charset=utf-8",
+                                  "OData-MaxVersion": "4.0",
+                                  "OData-Version": "4.0",
+                                  "Accept": "application/json"
+                                }
+                              },
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                                "operationId": "InvokeHttp",
+                                "connectionName": "shared_webcontents"
+                              }
+                            },
+                            "metadata": {
+                              "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+                            }
+                          },
+                          "IsMultiSelectGlobalPicklist": {
+                            "type": "If",
+                            "description": "body('元テーブル複数選択肢列定義を取得する')?['OptionSet']?['IsGlobal'] body('元テーブル複数選択肢列定義を取得する')?['GlobalOptionSet']?['IsGlobal']",
+                            "expression": {
+                              "or": [
+                                {
+                                  "equals": [
+                                    "@body('元テーブル複数選択肢列定義を取得する')?['OptionSet']?['IsGlobal']",
+                                    "@true"
+                                  ]
+                                },
+                                {
+                                  "equals": [
+                                    "@body('元テーブル複数選択肢列定義を取得する')?['GlobalOptionSet']?['IsGlobal']",
+                                    "@true"
+                                  ]
+                                }
+                              ]
+                            },
+                            "actions": {
+                              "Global複数選択肢定義を取得する": {
+                                "type": "OpenApiConnection",
+                                "description": "@{variables('組URI')}/api/data/v9.2/GlobalOptionSetDefinitions(Name='@{coalesce(body('元テーブル複数選択肢列定義を取得する')?['OptionSet']?['Name'], body('元テーブル複数選択肢列定義を取得する')?['GlobalOptionSet']?['Name'])}')",
+                                "inputs": {
+                                  "parameters": {
+                                    "request/method": "GET",
+                                    "request/url": "@{variables('組URI')}/api/data/v9.2/GlobalOptionSetDefinitions(Name='@{coalesce(body('元テーブル複数選択肢列定義を取得する')?['OptionSet']?['Name'], body('元テーブル複数選択肢列定義を取得する')?['GlobalOptionSet']?['Name'])}')",
+                                    "request/headers": {
+                                      "Content-Type": "application/json; charset=utf-8",
+                                      "OData-MaxVersion": "4.0",
+                                      "OData-Version": "4.0",
+                                      "Accept": "application/json"
+                                    }
+                                  },
+                                  "host": {
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                                    "operationId": "InvokeHttp",
+                                    "connectionName": "shared_webcontents"
+                                  }
+                                },
+                                "metadata": {
+                                  "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+                                }
+                              },
+                              "itemPicklistReplacedの設定MultiSelectGlobalPicklist": {
+                                "type": "SetVariable",
+                                "description": "addProperty(removeProperty(removeProperty(items('CustomAttributeに適用する'), 'OptionSet'), 'MetadataId'), 'GlobalOptionSetOdataBind', concat('/GlobalOptionSetDefinitions(', body('Global複数選択肢定義を取得する')?['MetadataId'], ')'))",
+                                "inputs": {
+                                  "name": "itemPicklistReplaced",
+                                  "value": "@addProperty(removeProperty(removeProperty(items('CustomAttributeに適用する'), 'OptionSet'), 'MetadataId'), 'GlobalOptionSetOdataBind', concat('/GlobalOptionSetDefinitions(', body('Global複数選択肢定義を取得する')?['MetadataId'], ')'))"
+                                },
+                                "runAfter": {
+                                  "Global複数選択肢定義を取得する": [
+                                    "Succeeded"
+                                  ]
+                                },
+                                "metadata": {
+                                  "operationMetadataId": "83e92623-abb1-4c93-b9ec-93b79b4a702d"
+                                }
+                              }
+                            },
+                            "else": {
+                              "actions": {
+                                "itemPicklistReplacedの設定_MultiSelect": {
+                                  "type": "SetVariable",
+                                  "description": "addProperty(removeProperty(items('CustomAttributeに適用する'), 'MetadataId'), 'OptionSet', removeProperty(json(replace(replace(replace(replace(string(body('元テーブル複数選択肢列定義を取得する')?['OptionSet']), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?",
+                                  "inputs": {
+                                    "name": "itemPicklistReplaced",
+                                    "value": "@addProperty(removeProperty(items('CustomAttributeに適用する'), 'MetadataId'), 'OptionSet', removeProperty(json(replace(replace(replace(replace(string(body('元テーブル複数選択肢列定義を取得する')?['OptionSet']), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?['元ス'], variables('名')?['先ス']), variables('名')?['元論複'], variables('名')?['先論複']), variables('名')?['元論'], variables('名')?['先論'])), 'MetadataId'))"
+                                  },
+                                  "metadata": {
+                                    "operationMetadataId": "67894f58-31cd-4163-b844-aed5bef51843"
+                                  }
+                                }
+                              }
+                            },
+                            "runAfter": {
+                              "元テーブル複数選択肢列定義を取得する": [
+                                "Succeeded"
+                              ]
+                            },
+                            "metadata": {
+                              "operationMetadataId": "c5b5cc51-70aa-4747-8890-9882ea12c700"
+                            }
+                          },
+                          "列名の置換先が定義されていたら（複数選択肢列）": {
+                            "type": "If",
+                            "description": "string(variables('列名変更定義')?[item()['SchemaName']]) is not equal to ''",
+                            "expression": {
+                              "and": [
+                                {
+                                  "not": {
+                                    "equals": [
+                                      "@string(variables('列名変更定義')?[item()['SchemaName']])",
+                                      ""
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "actions": {
+                              "単列（複数選択肢置換）": {
+                                "type": "SetVariable",
+                                "description": "json(replace(string(variables('itemPicklistReplaced')),item()['SchemaName'],variables('列名変更定義')?[item()['SchemaName']]))",
+                                "inputs": {
+                                  "name": "単列定義",
+                                  "value": "@json(replace(string(variables('itemPicklistReplaced')),item()['SchemaName'],variables('列名変更定義')?[item()['SchemaName']]))"
+                                },
+                                "metadata": {
+                                  "operationMetadataId": "ac523c4e-76aa-4007-97ed-9a71bedf595b"
+                                }
+                              }
+                            },
+                            "else": {
+                              "actions": {
+                                "単列（複数選択肢）": {
+                                  "type": "SetVariable",
+                                  "description": "variables('itemPicklistReplaced')",
+                                  "inputs": {
+                                    "name": "単列定義",
+                                    "value": "@variables('itemPicklistReplaced')"
+                                  },
+                                  "metadata": {
+                                    "operationMetadataId": "cf2200ec-e9d9-4ba9-9611-2d4f1d5921da"
+                                  }
+                                }
+                              }
+                            },
+                            "runAfter": {
+                              "IsMultiSelectGlobalPicklist": [
+                                "Succeeded"
+                              ]
+                            },
+                            "metadata": {
+                              "operationMetadataId": "cd90a64e-605d-4b10-8d2f-e3a31f5ab45d"
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "選択肢列の場合": {
+                              "type": "If",
+                              "description": "items('CustomAttributeに適用する')?['@odata.type']",
+                              "expression": {
+                                "and": [
+                                  {
+                                    "equals": [
+                                      "@items('CustomAttributeに適用する')?['@odata.type']",
+                                      "#Microsoft.Dynamics.CRM.PicklistAttributeMetadata"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "actions": {
+                                "列名の置換先が定義されていたら（選択肢列）": {
+                                  "type": "If",
+                                  "description": "string(variables('列名変更定義')?[item()['SchemaName']]) is not equal to ''",
+                                  "expression": {
+                                    "and": [
+                                      {
+                                        "not": {
+                                          "equals": [
+                                            "@string(variables('列名変更定義')?[item()['SchemaName']])",
+                                            ""
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "actions": {
+                                    "単列（選択肢置換）": {
+                                      "type": "SetVariable",
+                                      "description": "json(replace(string(variables('itemPicklistReplaced')),item()['SchemaName'],variables('列名変更定義')?[item()['SchemaName']]))",
+                                      "inputs": {
+                                        "name": "単列定義",
+                                        "value": "@json(replace(string(variables('itemPicklistReplaced')),item()['SchemaName'],variables('列名変更定義')?[item()['SchemaName']]))"
+                                      },
+                                      "metadata": {
+                                        "operationMetadataId": "ac523c4e-76aa-4007-97ed-9a71bedf595b"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {
+                                      "単列（選択肢）": {
+                                        "type": "SetVariable",
+                                        "description": "variables('itemPicklistReplaced')",
+                                        "inputs": {
+                                          "name": "単列定義",
+                                          "value": "@variables('itemPicklistReplaced')"
+                                        },
+                                        "metadata": {
+                                          "operationMetadataId": "cf2200ec-e9d9-4ba9-9611-2d4f1d5921da"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "runAfter": {
+                                    "IsGlobalPicklist": [
+                                      "Succeeded"
+                                    ]
+                                  },
+                                  "metadata": {
+                                    "operationMetadataId": "cd90a64e-605d-4b10-8d2f-e3a31f5ab45d"
+                                  }
+                                },
+                                "IsGlobalPicklist": {
+                                  "type": "If",
+                                  "description": "body('元テーブル選択肢列定義を取得する')?['OptionSet']?['IsGlobal'] body('元テーブル選択肢列定義を取得する')?['GlobalOptionSet']?['IsGlobal']",
+                                  "expression": {
+                                    "or": [
+                                      {
+                                        "equals": [
+                                          "@body('元テーブル選択肢列定義を取得する')?['OptionSet']?['IsGlobal']",
+                                          "@true"
+                                        ]
+                                      },
+                                      {
+                                        "equals": [
+                                          "@body('元テーブル選択肢列定義を取得する')?['GlobalOptionSet']?['IsGlobal']",
+                                          "@true"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "actions": {
+                                    "Global選択肢定義を取得する": {
+                                      "type": "OpenApiConnection",
+                                      "description": "@{variables('組URI')}/api/data/v9.2/GlobalOptionSetDefinitions(Name='@{coalesce(body('元テーブル選択肢列定義を取得する')?['OptionSet']?['Name'], body('元テーブル選択肢列定義を取得する')?['GlobalOptionSet']?['Name'])}')",
+                                      "inputs": {
+                                        "parameters": {
+                                          "request/method": "GET",
+                                          "request/url": "@{variables('組URI')}/api/data/v9.2/GlobalOptionSetDefinitions(Name='@{coalesce(body('元テーブル選択肢列定義を取得する')?['OptionSet']?['Name'], body('元テーブル選択肢列定義を取得する')?['GlobalOptionSet']?['Name'])}')",
+                                          "request/headers": {
+                                            "Content-Type": "application/json; charset=utf-8",
+                                            "OData-MaxVersion": "4.0",
+                                            "OData-Version": "4.0",
+                                            "Accept": "application/json"
+                                          }
+                                        },
+                                        "host": {
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                                          "operationId": "InvokeHttp",
+                                          "connectionName": "shared_webcontents"
+                                        }
+                                      },
+                                      "metadata": {
+                                        "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+                                      }
+                                    },
+                                    "itemPicklistReplacedの設定GlobalPicklist": {
+                                      "type": "SetVariable",
+                                      "description": "addProperty(removeProperty(removeProperty(items('CustomAttributeに適用する'), 'OptionSet'), 'MetadataId'), 'GlobalOptionSetOdataBind', concat('/GlobalOptionSetDefinitions(', body('Global選択肢定義を取得する')?['MetadataId'], ')'))",
+                                      "inputs": {
+                                        "name": "itemPicklistReplaced",
+                                        "value": "@addProperty(removeProperty(removeProperty(items('CustomAttributeに適用する'), 'OptionSet'), 'MetadataId'), 'GlobalOptionSetOdataBind', concat('/GlobalOptionSetDefinitions(', body('Global選択肢定義を取得する')?['MetadataId'], ')'))"
+                                      },
+                                      "runAfter": {
+                                        "Global選択肢定義を取得する": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "metadata": {
+                                        "operationMetadataId": "83e92623-abb1-4c93-b9ec-93b79b4a702d"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {
+                                      "itemPicklistReplacedの設定": {
+                                        "type": "SetVariable",
+                                        "description": "addProperty(removeProperty(items('CustomAttributeに適用する'), 'MetadataId'), 'OptionSet', removeProperty(json(replace(replace(replace(replace(string(body('元テーブル選択肢列定義を取得する')?['OptionSet']), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?",
+                                        "inputs": {
+                                          "name": "itemPicklistReplaced",
+                                          "value": "@addProperty(removeProperty(items('CustomAttributeに適用する'), 'MetadataId'), 'OptionSet', removeProperty(json(replace(replace(replace(replace(string(body('元テーブル選択肢列定義を取得する')?['OptionSet']), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?['元ス'], variables('名')?['先ス']), variables('名')?['元論複'], variables('名')?['先論複']), variables('名')?['元論'], variables('名')?['先論'])), 'MetadataId'))"
+                                        },
+                                        "metadata": {
+                                          "operationMetadataId": "67894f58-31cd-4163-b844-aed5bef51843"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "runAfter": {
+                                    "元テーブル選択肢列定義を取得する": [
+                                      "Succeeded"
+                                    ]
+                                  },
+                                  "metadata": {
+                                    "operationMetadataId": "c5b5cc51-70aa-4747-8890-9882ea12c700"
+                                  }
+                                },
+                                "元テーブル選択肢列定義を取得する": {
+                                  "type": "OpenApiConnection",
+                                  "description": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes(LogicalName='@{items('CustomAttributeに適用する')?['LogicalName']}')/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$expand=OptionSet",
+                                  "inputs": {
+                                    "parameters": {
+                                      "request/method": "GET",
+                                      "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes(LogicalName='@{items('CustomAttributeに適用する')?['LogicalName']}')/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$expand=OptionSet,GlobalOptionSet",
+                                      "request/headers": {
+                                        "Content-Type": "application/json; charset=utf-8",
+                                        "OData-MaxVersion": "4.0",
+                                        "OData-Version": "4.0",
+                                        "Accept": "application/json"
+                                      }
+                                    },
+                                    "host": {
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                                      "operationId": "InvokeHttp",
+                                      "connectionName": "shared_webcontents"
+                                    }
+                                  },
+                                  "metadata": {
+                                    "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "actions": {
+                                  "YesNo列の場合": {
+                                    "type": "If",
+                                    "description": "items('CustomAttributeに適用する')?['@odata.type']",
+                                    "expression": {
+                                      "equals": [
+                                        "@items('CustomAttributeに適用する')?['@odata.type']",
+                                        "#Microsoft.Dynamics.CRM.BooleanAttributeMetadata"
+                                      ]
+                                    },
+                                    "actions": {
+                                      "元テーブルYesNo列定義を取得する": {
+                                        "type": "OpenApiConnection",
+                                        "description": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes(LogicalName='@{items('CustomAttributeに適用する')?['LogicalName']}')/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$expand=OptionSet",
+                                        "inputs": {
+                                          "parameters": {
+                                            "request/method": "GET",
+                                            "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['元論']}')/Attributes(LogicalName='@{items('CustomAttributeに適用する')?['LogicalName']}')/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$expand=OptionSet",
+                                            "request/headers": {
+                                              "Content-Type": "application/json; charset=utf-8",
+                                              "OData-MaxVersion": "4.0",
+                                              "OData-Version": "4.0",
+                                              "Accept": "application/json"
+                                            }
+                                          },
+                                          "host": {
+                                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                                            "operationId": "InvokeHttp",
+                                            "connectionName": "shared_webcontents"
+                                          }
+                                        },
+                                        "metadata": {
+                                          "operationMetadataId": "63154bb3-e103-46cf-b1dd-d748f024912d"
+                                        }
+                                      },
+                                      "itemBooleanReplaced": {
+                                        "type": "Compose",
+                                        "inputs": "@addProperty(removeProperty(items('CustomAttributeに適用する'), 'MetadataId'), 'OptionSet', removeProperty(json(replace(replace(replace(replace(string(body('元テーブルYesNo列定義を取得する')?['OptionSet']), variables('名')?['元ス複'], variables('名')?['先ス複']), variables('名')?['元ス'], variables('名')?['先ス']), variables('名')?['元論複'], variables('名')?['先論複']), variables('名')?['元論'], variables('名')?['先論'])), 'MetadataId'))",
+                                        "runAfter": {
+                                          "元テーブルYesNo列定義を取得する": [
+                                            "Succeeded"
+                                          ]
+                                        },
+                                        "metadata": {
+                                          "operationMetadataId": "afc72fe8-897b-41e9-9173-9a687a87173c"
+                                        }
+                                      },
+                                      "列名の置換先が定義されていたら（YesNo列）": {
+                                        "type": "If",
+                                        "description": "string(variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']]) is not equal to ''",
+                                        "expression": {
+                                          "and": [
+                                            {
+                                              "not": {
+                                                "equals": [
+                                                  "@string(variables('列名変更定義')?[item()['SchemaName']])",
+                                                  ""
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "actions": {
+                                          "単列（選択肢置換）_2": {
+                                            "type": "SetVariable",
+                                            "description": "json(replace(string(outputs('itemBooleanReplaced')),items('CustomAttributeに適用する')?['SchemaName'],variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']]))",
+                                            "inputs": {
+                                              "name": "単列定義",
+                                              "value": "@json(replace(string(outputs('itemBooleanReplaced')),items('CustomAttributeに適用する')?['SchemaName'],variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']]))"
+                                            },
+                                            "metadata": {
+                                              "operationMetadataId": "ac523c4e-76aa-4007-97ed-9a71bedf595b"
+                                            }
+                                          }
+                                        },
+                                        "else": {
+                                          "actions": {
+                                            "単列（選択肢）_2": {
+                                              "type": "SetVariable",
+                                              "description": "outputs('itemBooleanReplaced')",
+                                              "inputs": {
+                                                "name": "単列定義",
+                                                "value": "@outputs('itemBooleanReplaced')"
+                                              },
+                                              "metadata": {
+                                                "operationMetadataId": "cf2200ec-e9d9-4ba9-9611-2d4f1d5921da"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "runAfter": {
+                                          "itemBooleanReplaced": [
+                                            "Succeeded"
+                                          ]
+                                        },
+                                        "metadata": {
+                                          "operationMetadataId": "cd90a64e-605d-4b10-8d2f-e3a31f5ab45d"
+                                        }
+                                      }
+                                    },
+                                    "else": {
+                                      "actions": {
+                                        "列名の置換先が定義されていたら_2": {
+                                          "type": "If",
+                                          "description": "string(variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']]) is not equal to ''",
+                                          "expression": {
+                                            "and": [
+                                              {
+                                                "not": {
+                                                  "equals": [
+                                                    "@string(variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']])",
+                                                    ""
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "actions": {
+                                            "単列（通常列置換）_2": {
+                                              "type": "SetVariable",
+                                              "description": "json(replace(string(removeProperty(items('CustomAttributeに適用する'),'MetadataId')),items('CustomAttributeに適用する')?['SchemaName'],variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']]))",
+                                              "inputs": {
+                                                "name": "単列定義",
+                                                "value": "@json(replace(string(removeProperty(items('CustomAttributeに適用する'),'MetadataId')),items('CustomAttributeに適用する')?['SchemaName'],variables('列名変更定義')?[items('CustomAttributeに適用する')?['SchemaName']]))"
+                                              },
+                                              "metadata": {
+                                                "operationMetadataId": "ba283681-e723-4628-909d-e5b190a139e8"
+                                              }
+                                            }
+                                          },
+                                          "else": {
+                                            "actions": {
+                                              "単列（通常列）_2": {
+                                                "type": "SetVariable",
+                                                "description": "removeProperty(items('CustomAttributeに適用する'), 'MetadataId')",
+                                                "inputs": {
+                                                  "name": "単列定義",
+                                                  "value": "@removeProperty(items('CustomAttributeに適用する'), 'MetadataId')"
+                                                },
+                                                "metadata": {
+                                                  "operationMetadataId": "7dc89f5a-f367-4599-ab7c-dcdbce0dab8b"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "metadata": {
+                                            "operationMetadataId": "5437248c-53fd-4b7b-b3cc-9d1b4b6d8e9a"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "metadata": {
+                                      "operationMetadataId": "a4cc1148-7b73-4ee4-9a6a-e7eb0b71240d"
+                                    }
+                                  }
+                                }
+                              },
+                              "metadata": {
+                                "operationMetadataId": "a4cc1148-7b73-4ee4-9a6a-e7eb0b71240d"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "作れなかった列に追加": {
+                        "runAfter": {
+                          "通常列／選択肢列を作成する": [
+                            "Failed",
+                            "TimedOut",
+                            "Skipped"
+                          ]
+                        },
+                        "type": "AppendToArrayVariable",
+                        "inputs": {
+                          "name": "作れなかった列",
+                          "value": {
+                            "列": "@{items('CustomAttributeに適用する')?['SchemaName']}",
+                            "理由": "@{coalesce(outputs('通常列／選択肢列を作成する')?['body']?['error']?['message'], string(outputs('通常列／選択肢列を作成する')?['body']), '応答がありません')}"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "itemPicklistReplacedを空にする": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "dfa20af4-be57-4405-bf23-24a0c8c8b8e8"
+                  }
+                },
+                "単列定義を空にする": {
+                  "type": "SetVariable",
+                  "description": "null",
+                  "inputs": {
+                    "name": "単列定義",
+                    "value": "@null"
+                  },
+                  "metadata": {
+                    "operationMetadataId": "3602133f-271c-498a-bc16-71079406cc96"
+                  }
+                },
+                "itemPicklistReplacedを空にする": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "itemPicklistReplaced",
+                    "value": "@null"
+                  },
+                  "runAfter": {
+                    "単列定義を空にする": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "0545f8bb-f0b2-4f41-a901-f35b69a7709b"
+                  }
+                }
+              },
+              "runAfter": {
+                "カスタム列": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "a0e05887-19dd-4f55-88cc-990ae3992fd0"
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            }
+          }
+        },
+        "照合する": {
+          "runAfter": {
+            "列を作る": [
+              "Succeeded",
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "飛ばした列": {
+              "runAfter": {},
+              "type": "Select",
+              "inputs": {
+                "from": "@variables('スキップされた列')",
+                "select": "@item()?['SchemaName']"
+              }
+            },
+            "作るはずの列": {
+              "runAfter": {
+                "飛ばした列": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('カスタム列')",
+                "where": "@not(contains(body('飛ばした列'), item()?['SchemaName']))"
+              }
+            },
+            "作るはずの列の名前": {
+              "runAfter": {
+                "作るはずの列": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@body('作るはずの列')",
+                "select": "@toLower(if(empty(string(variables('列名変更定義')?[item()?['SchemaName']])), item()?['SchemaName'], string(variables('列名変更定義')?[item()?['SchemaName']])))"
+              }
+            },
+            "複製先テーブルの列定義を取得する": {
+              "runAfter": {
+                "作るはずの列の名前": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_webcontents",
+                  "operationId": "InvokeHttp",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents"
+                },
+                "parameters": {
+                  "request/method": "GET",
+                  "request/url": "@{variables('組URI')}/api/data/v9.2/EntityDefinitions(LogicalName='@{variables('名')?['先論']}')/Attributes?$select=LogicalName",
+                  "request/headers": {
+                    "Content-Type": "application/json; charset=utf-8",
+                    "OData-MaxVersion": "4.0",
+                    "OData-Version": "4.0",
+                    "Accept": "application/json"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "複製先の列の名前": {
+              "runAfter": {
+                "複製先テーブルの列定義を取得する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@body('複製先テーブルの列定義を取得する')?['value']",
+                "select": "@item()?['LogicalName']"
+              }
+            },
+            "足りない列": {
+              "runAfter": {
+                "複製先の列の名前": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Query",
+              "inputs": {
+                "from": "@body('作るはずの列の名前')",
+                "where": "@not(contains(body('複製先の列の名前'), item()))"
+              }
+            }
+          }
+        },
+        "結果": {
+          "runAfter": {
+            "照合する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "複製元": "@variables('名')?['元ス']",
+            "複製先": "@variables('名')?['先ス']",
+            "作るはずの列の数": "@length(body('作るはずの列の名前'))",
+            "作った列の数": "@sub(length(body('作るはずの列の名前')), length(body('足りない列')))",
+            "足りない列": "@body('足りない列')",
+            "作れなかった理由": "@variables('作れなかった列')",
+            "飛ばした列": "@body('飛ばした列')"
+          }
+        },
+        "足りない列があるか": {
+          "runAfter": {
+            "結果": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "greater": [
+              "@length(body('足りない列'))",
+              0
+            ]
+          },
+          "actions": {
+            "足りない列があるので失敗で終了する": {
+              "runAfter": {},
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "@{concat('作れなかった列が ', length(body('足りない列')), ' 列あります。「結果」のアクションで、列と理由を確認してください。')}"
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        },
+        "途中で失敗したことを知らせる": {
+          "runAfter": {
+            "照合する": [
+              "Failed",
+              "TimedOut",
+              "Skipped"
+            ]
+          },
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "message": "テーブルの複製の途中で失敗しました。「定義を取得する」「テーブルを作る」「照合する」のうち、失敗したスコープの中を確認してください。"
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
